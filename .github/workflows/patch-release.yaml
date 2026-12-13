@@ -81,7 +81,7 @@ jobs:
           java -jar apktool.jar d Telegram.apk -f
           rm -rf Telegram/lib/x86*
           echo "Applying Anti+Normal Patches..."
-          python3 tgpatcher.py --anti --dir Telegram/
+          python3 tgpatcher/tgpatcher.py --anti --dir Telegram/
           echo "Patches applied, building apk..."
           java -jar apktool.jar b Telegram/ -o Telegram_Anti_Patched.apk
           echo "NOTE: apk may not be signed, you may need to sign it manually."

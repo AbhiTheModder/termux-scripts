@@ -1,0 +1,525 @@
+- name: FileLoadOperation
+  package: org.telegram.messenger
+  signatures:
+    - type: regex
+      signature: 'const-string(?:/jumbo)? [vp]\d+, " downloaded duplicate file part "'
+    - type: regex
+      signature: 'const-string(?:/jumbo)? [vp]\d+, "start preloading file to temp = "'
+  methods:
+    - name: updateParams
+      signatures:
+        - type: regex
+          signature: '(?m)^\.method [^\n]+\(\)V$'
+        - type: regex
+          # Track the CDN part-count calculation independently of the size limit.
+          signature: >-
+            (?xs)\A(?:
+              (?=.*\bconst(?:/high16)?\s+[vp]\d+,\s+0x80000\b)
+              (?=.*\bconst(?:/4|/16)?\s+[vp]\d+,\s+0x4\b)
+              (?=.*\bdiv-long(?:/2addr)?[ \t]+(?P<quotient>[vp]\d+),[^\n]+\n
+                  (?:[ \t]*(?:\.line[ \t]+\d+|\#[^\n]*)?\n)*
+                  [ \t]*long-to-int[ \t]+(?P<parts>[vp]\d+),[ \t]+(?P=quotient)\n
+                  (?:[ \t]*(?:\.line[ \t]+\d+|\#[^\n]*)?\n)*
+                  [ \t]*iput[ \t]+(?P=parts),[ \t]+p0,[ \t]+\S+->\S+:I\b)
+              | (?=.*\#[ ]tgpatcher:[ ]updateParams\b)
+            )
+
+- name: MessagesController
+  package: org.telegram.messenger
+  signatures:
+    - type: regex
+      signature: 'const-string(?:/jumbo)? [vp]\d+, "availableMapProviders"'
+    - type: regex
+      signature: 'const-string(?:/jumbo)? [vp]\d+, "maxFolderPinnedDialogsCountDefault"'
+      count: '1-2'
+  methods:
+    - name: getSponsoredMessages
+      signatures:
+        - type: regex
+          signature: '(?m)^\.method [^\n]+\(J\)L[^;\s]+;$'
+        - type: regex
+          # Some standalone releases rename or merge the protocol request class.
+          signature: >-
+            (?xs)\A(?:
+              (?=.*TLRPC\$TL_messages_getSponsoredMessages;-><init>\(\)V)
+              | (?=.*\bconst-wide/32\s+[vp]\d+,\s+0x493e0\b)
+                (?=.*\bChatObject;->isChannel\([^)\n]+\)Z)
+                (?=.*\bUserObject;->isBot\([^)\n]+\)Z)
+                (?=.*\bConnectionsManager;->sendRequest\()
+              | (?=.*\#[ ]tgpatcher:[ ]getSponsoredMessages\b)
+            )
+    - name: checkPromoInfoInternal
+      signatures:
+        - type: regex
+          signature: '(?m)^\.method [^\n]+\(Z\)V$'
+        - type: regex
+          signature: >-
+            (?xs)\A(?:
+              (?=.*TLRPC\$TL_help_getPromoData;-><init>\(\)V)
+              | (?=.*\bconst-string(?:/jumbo)?\s+[vp]\d+,\s+"proxy_enabled")
+                (?=.*\bconst-string(?:/jumbo)?\s+[vp]\d+,\s+"proxy_ip")
+                (?=.*\bconst-string(?:/jumbo)?\s+[vp]\d+,\s+"proxy_secret")
+                (?=.*\bConnectionsManager;->cancelRequest\(IZ\)V)
+                (?=.*\bConnectionsManager;->sendRequest\()
+              | (?=.*\#[ ]tgpatcher:[ ]checkPromoInfoInternal\b)
+            )
+    - name: isSponsoredDisabled
+      signatures:
+        - type: regex
+          signature: '(?m)^\.method [^\n]+\(\)Z$'
+        - type: regex
+          signature: >-
+            (?xs)\A(?:
+              (?=.*\biget-boolean\s+[vp]\d+,\s+[vp]\d+,\s+Lorg/telegram/tgnet/TLRPC\$UserFull;->sponsored_enabled:Z)
+              | (?=\.method[ \t]+[^\n]+\bisSponsoredDisabled\(\)Z\n)
+              | (?=.*\#[ ]tgpatcher:[ ]isSponsoredDisabled\b)
+            )
+    - name: isChatNoForwardsChat
+      signatures:
+        - type: regex
+          signature: '(?m)^\.method [^\n]+\(L[^;\s]+;\)Z$'
+        - type: regex
+          signature: >-
+            (?xs)\A(?:
+              (?=.*TLRPC\$Chat;->migrated_to:Lorg/telegram/tgnet/TLRPC\$InputChannel;)
+              (?=.*TLRPC\$InputChannel;->channel_id:J)
+              | (?=\.method[ \t]+[^\n]+\(L[^;\s]+;\)Z\n
+                  (?:[ \t]*(?:\.locals[ \t]+\d+|\.registers[ \t]+\d+)\n)?
+                  (?:[ \t]*(?:\.line[ \t]+\d+|\#[^\n]*)?\n)*
+                  [ \t]*if-nez\s+p1,\s+:\w+\n)
+                (?=.*\biget-wide\s+[vp]\d+,\s+[vp]\d+,\s+\S+;->[A-Za-z0-9_$]+:J\b)
+                (?=.*\biget-boolean\s+[vp]\d+,\s+[vp]\d+,\s+\S+;->[A-Za-z0-9_$]+:Z\b)
+                (?=.*Long;->valueOf\(J\)Ljava/lang/Long;)
+              | (?=.*\#[ ]tgpatcher:[ ]isChatNoForwards\b)
+            )
+    - name: isChatNoForwardsLong
+      signatures:
+        - type: regex
+          signature: '(?m)^\.method [^\n]+\(J\)Z$'
+        - type: regex
+          signature: >-
+            (?xs)\A(?:
+              (?=.*invoke-virtual\s+\{[^}\n]+\},\s+L[^;\s]+;->${MessagesController.methods.isChatNoForwardsChat.name}\(L[^;\s]+;\)Z)
+              | (?=.*\#[ ]tgpatcher:[ ]isChatNoForwards\b)
+            )
+    - name: checkCanOpenChatProgress
+      signatures:
+        - type: regex
+          signature: '(?m)^\.method [^\n]+\(Landroid/os/Bundle;L[^;\s]+;L[^;\s]+;L[^;\s]+;\)Z$'
+        - type: regex
+          signature: >-
+            (?xs)\A(?:
+              (?=.*const-string(?:/jumbo)?\s+[vp]\d+,\s+"user_id")
+              (?=.*const-string(?:/jumbo)?\s+[vp]\d+,\s+"chat_id")
+              (?=.*const-string(?:/jumbo)?\s+[vp]\d+,\s+"message_id")
+              | (?=.*\#[ ]tgpatcher:[ ]checkCanOpenChat\b)
+            )
+    - name: checkCanOpenChatMessage
+      signatures:
+        - type: regex
+          signature: '(?m)^\.method [^\n]+\(Landroid/os/Bundle;L[^;\s]+;L[^;\s]+;\)Z$'
+        - type: regex
+          signature: >-
+            (?xs)\A(?:
+              (?=.*invoke-virtual(?:/range)?\s+\{[^}\n]+\},\s+L[^;\s]+;->${MessagesController.methods.checkCanOpenChatProgress.name}\(Landroid/os/Bundle;[^)\n]+\)Z)
+              | (?=.*\#[ ]tgpatcher:[ ]checkCanOpenChat\b)
+            )
+    - name: checkCanOpenChat
+      signatures:
+        - type: regex
+          signature: '(?m)^\.method [^\n]+\(Landroid/os/Bundle;L[^;\s]+;\)Z$'
+        - type: regex
+          signature: >-
+            (?xs)\A(?:
+              (?=.*invoke-virtual(?:/range)?\s+\{[^}\n]+\},\s+L[^;\s]+;->${MessagesController.methods.checkCanOpenChatMessage.name}\(Landroid/os/Bundle;[^)\n]+\)Z)
+              | (?=.*\#[ ]tgpatcher:[ ]checkCanOpenChat\b)
+            )
+    - name: premiumFeaturesBlocked
+      signatures:
+        - type: regex
+          signature: '(?m)^\.method [^\n]+\(\)Z$'
+        - type: regex
+          signature: >-
+            (?xs)\A(?:
+              (?=\.method[ \t]+[^\n]+\(\)Z\n
+                  (?:[ \t]*(?:\.locals[ \t]+\d+|\.registers[ \t]+\d+)\n)?
+                  (?:[ \t]*(?:\.line[ \t]+\d+|\#[^\n]*)?\n)*
+                  [ \t]*iget-object\s+(?P<regA>[vp]\d+),\s+p0,[^\n]+\n
+                  (?:[ \t]*(?:\.line[ \t]+\d+|\#[^\n]*)?\n)*
+                  [ \t]*iget-object\s+(?P=regA),\s+(?P=regA),[^\n]+\n
+                  (?:[ \t]*(?:\.line[ \t]+\d+|\#[^\n]*)?\n)*
+                  [ \t]*iget-boolean\s+(?P=regA),\s+(?P=regA),[^\n]+\n
+                  (?:[ \t]*(?:\.line[ \t]+\d+|\#[^\n]*)?\n)*
+                  [ \t]*if-eqz\s+(?P=regA),\s+(?P<labelA>:\w+)\n
+                  (?:[ \t]*(?:\.line[ \t]+\d+|\#[^\n]*)?\n)*
+                  [ \t]*invoke-virtual\s+\{p0\},\s+[^\n]+\n
+                  (?:[ \t]*(?:\.line[ \t]+\d+|\#[^\n]*)?\n)*
+                  [ \t]*move-result-object\s+(?P<regA2>[vp]\d+)\n
+                  (?:[ \t]*(?:\.line[ \t]+\d+|\#[^\n]*)?\n)*
+                  [ \t]*invoke-virtual\s+\{(?P=regA2)\},\s+L[^;\s]+;->${UserConfig.methods.isPremium.name}\(\)Z\n
+                  (?:[ \t]*(?:\.line[ \t]+\d+|\#[^\n]*)?\n)*
+                  [ \t]*move-result\s+(?P=regA2)\n
+                  (?:[ \t]*(?:\.line[ \t]+\d+|\#[^\n]*)?\n)*
+                  [ \t]*if-nez\s+(?P=regA2),\s+[ \t]*(?P=labelA)\n
+                  (?:[ \t]*(?:\.line[ \t]+\d+|\#[^\n]*)?\n)*
+                  [ \t]*const(?:/4|/16)?\s+(?P=regA2),\s+0x1\n
+                  (?:[ \t]*(?:\.line[ \t]+\d+|\#[^\n]*)?\n)*
+                  [ \t]*return\s+(?P=regA2)\n
+                  (?:[ \t]*(?:\.line[ \t]+\d+|\#[^\n]*)?\n)*
+                  [ \t]*(?P=labelA)\n
+                  (?:[ \t]*(?:\.line[ \t]+\d+|\#[^\n]*)?\n)*
+                  [ \t]*const(?:/4|/16)?\s+(?P=regA2),\s+0x0\n
+                  (?:[ \t]*(?:\.line[ \t]+\d+|\#[^\n]*)?\n)*
+                  [ \t]*return\s+(?P=regA2)\n)
+              | (?=\.method[ \t]+[^\n]+\(\)Z\n
+                  (?:[ \t]*(?:\.locals[ \t]+\d+|\.registers[ \t]+\d+)\n)?
+                  (?:[ \t]*(?:\.line[ \t]+\d+|\#[^\n]*)?\n)*
+                  [ \t]*iget-boolean\s+(?P<regB>[vp]\d+),\s+p0,[^\n]+\n
+                  (?:[ \t]*(?:\.line[ \t]+\d+|\#[^\n]*)?\n)*
+                  [ \t]*if-eqz\s+(?P=regB),\s+(?P<labelB>:\w+)\n
+                  (?:[ \t]*(?:\.line[ \t]+\d+|\#[^\n]*)?\n)*
+                  [ \t]*invoke-virtual\s+\{p0\},\s+[^\n]+\n
+                  (?:[ \t]*(?:\.line[ \t]+\d+|\#[^\n]*)?\n)*
+                  [ \t]*move-result-object\s+(?P<regB2>[vp]\d+)\n
+                  (?:[ \t]*(?:\.line[ \t]+\d+|\#[^\n]*)?\n)*
+                  [ \t]*invoke-virtual\s+\{(?P=regB2)\},\s+L[^;\s]+;->${UserConfig.methods.isPremium.name}\(\)Z\n
+                  (?:[ \t]*(?:\.line[ \t]+\d+|\#[^\n]*)?\n)*
+                  [ \t]*move-result\s+(?P=regB2)\n
+                  (?:[ \t]*(?:\.line[ \t]+\d+|\#[^\n]*)?\n)*
+                  [ \t]*if-nez\s+(?P=regB2),\s+[ \t]*(?P=labelB)\n
+                  (?:[ \t]*(?:\.line[ \t]+\d+|\#[^\n]*)?\n)*
+                  [ \t]*const(?:/4|/16)?\s+(?P=regB2),\s+0x1\n
+                  (?:[ \t]*(?:\.line[ \t]+\d+|\#[^\n]*)?\n)*
+                  [ \t]*return\s+(?P=regB2)\n
+                  (?:[ \t]*(?:\.line[ \t]+\d+|\#[^\n]*)?\n)*
+                  [ \t]*(?P=labelB)\n
+                  (?:[ \t]*(?:\.line[ \t]+\d+|\#[^\n]*)?\n)*
+                  [ \t]*const(?:/4|/16)?\s+(?P=regB2),\s+0x0\n
+                  (?:[ \t]*(?:\.line[ \t]+\d+|\#[^\n]*)?\n)*
+                  [ \t]*return\s+(?P=regB2)\n)
+              | (?=\.method[ \t]+[^\n]+\(\)Z\n
+                  (?:[ \t]*(?:\.locals[ \t]+\d+|\.registers[ \t]+\d+)\n)?
+                  (?:[ \t]*(?:\.line[ \t]+\d+|\#[^\n]*)?\n)*
+                  [ \t]*iget-boolean\s+(?P<regC>[vp]\d+),\s+p0,[^\n]+\n
+                  (?:[ \t]*(?:\.line[ \t]+\d+|\#[^\n]*)?\n)*
+                  [ \t]*if-eqz\s+(?P=regC),\s+(?P<labelC>:\w+)\n
+                  (?:[ \t]*(?:\.line[ \t]+\d+|\#[^\n]*)?\n)*
+                  [ \t]*invoke-virtual\s+\{p0\},\s+[^\n]+\n
+                  (?:[ \t]*(?:\.line[ \t]+\d+|\#[^\n]*)?\n)*
+                  [ \t]*move-result-object\s+(?P<regC2>[vp]\d+)\n
+                  (?:[ \t]*(?:\.line[ \t]+\d+|\#[^\n]*)?\n)*
+                  [ \t]*invoke-virtual\s+\{(?P=regC2)\},\s+L[^;\s]+;->${UserConfig.methods.isPremium.name}\(\)Z\n
+                  (?:[ \t]*(?:\.line[ \t]+\d+|\#[^\n]*)?\n)*
+                  [ \t]*move-result\s+(?P=regC2)\n
+                  (?:[ \t]*(?:\.line[ \t]+\d+|\#[^\n]*)?\n)*
+                  [ \t]*if-nez\s+(?P=regC2),\s+(?P=labelC)\n
+                  (?:[ \t]*(?:\.line[ \t]+\d+|\#[^\n]*)?\n)*
+                  [ \t]*const(?:/4|/16)?\s+(?P=regC2),\s+0x1\n
+                  (?:[ \t]*(?:\.line[ \t]+\d+|\#[^\n]*)?\n)*
+                  [ \t]*goto(?:/16|/32)?\s+(?P<joinC>:\w+)\n
+                  (?:[ \t]*(?:\.line[ \t]+\d+|\#[^\n]*)?\n)*
+                  [ \t]*(?P=labelC)\n
+                  (?:[ \t]*(?:\.line[ \t]+\d+|\#[^\n]*)?\n)*
+                  [ \t]*const(?:/4|/16)?\s+(?P=regC2),\s+0x0\n
+                  (?:[ \t]*(?:\.line[ \t]+\d+|\#[^\n]*)?\n)*
+                  [ \t]*(?P=joinC)\n
+                  (?:[ \t]*(?:\.line[ \t]+\d+|\#[^\n]*)?\n)*
+                  [ \t]*return\s+(?P=regC2)\n)
+              | (?=.*\#[ ]tgpatcher:[ ]premiumFeaturesBlocked\b)
+            )
+    - name: premiumPurchaseBlocked
+      signatures:
+        - type: regex
+          signature: '(?m)^\.method [^\n]+\(\)Z$'
+        - type: regex
+          signature: >-
+            (?xs)\A(?:
+              (?=\.method[ \t]+[^\n]+\(\)Z\n
+                  (?:[ \t]*(?:\.locals[ \t]+0|\.registers[ \t]+\d+)\n)?
+                  (?:[ \t]*(?:\.line[ \t]+\d+|\#[^\n]*)?\n)*
+                  [ \t]*iget-object\s+(?P<reg>[vp]\d+),\s+p0,[^\n]+\n
+                  (?:[ \t]*(?:\.line[ \t]+\d+|\#[^\n]*)?\n)*
+                  [ \t]*iget-object\s+(?P<reg2>[vp]\d+),\s+(?P=reg),[^\n]+\n
+                  (?:[ \t]*(?:\.line[ \t]+\d+|\#[^\n]*)?\n)*
+                  [ \t]*iget-boolean\s+(?P=reg2),\s+(?P=reg2),[^\n]+\n
+                  (?:[ \t]*(?:\.line[ \t]+\d+|\#[^\n]*)?\n)*
+                  [ \t]*return\s+(?P=reg2)\n)
+              | (?=\.method[ \t]+[^\n]+\(\)Z\n
+                  (?:[ \t]*(?:\.locals[ \t]+\d+|\.registers[ \t]+\d+)\n)?
+                  (?:[ \t]*(?:\.line[ \t]+\d+|\#[^\n]*)?\n)*
+                  [ \t]*iget-boolean\s+(?P<reg3>[vp]\d+),\s+p0,[^\n]+\n
+                  (?:[ \t]*(?:\.line[ \t]+\d+|\#[^\n]*)?\n)*
+                  [ \t]*return\s+(?P=reg3)\n)
+              | (?=.*\#[ ]tgpatcher:[ ]premiumPurchaseBlocked\b)
+            )
+
+- name: StoriesController
+  package: org.telegram.ui.Stories
+  signatures:
+    - type: regex
+      signature: 'const-string(?:/jumbo)? [vp]\d+, "StoriesController updateStoriesPinned"'
+    - type: regex
+      signature: 'const-string(?:/jumbo)? [vp]\d+, "StoriesController updateStoryItem "'
+  methods:
+    - name: isPremium
+      signatures:
+        - type: regex
+          signature: '(?m)^\.method [^\n]+\(J\)Z$'
+        - type: regex
+          signature: >-
+            (?xs)\A(?:
+              (?=.*\biget-boolean\s+[vp]\d+,\s+[vp]\d+,\s+Lorg/telegram/tgnet/TLRPC\$User;->premium:Z)
+              (?=.*invoke-virtual\s+\{[^}\n]+\},\s+L[^;\s]+;->[^(]+\(Ljava/lang/Long;\)Lorg/telegram/tgnet/TLRPC\$User;)
+              | (?=\.method[ \t]+[^\n]+\(J\)Z\n
+                  (?:[ \t]*(?:\.locals[ \t]+\d+|\.registers[ \t]+\d+)\n)?
+                  (?:[ \t]*(?:\.line[ \t]+\d+|\#[^\n]*)?\n)*
+                  [ \t]*iget\s+[vp]\d+,\s+p0,[^\n]+\n
+                  (?:[ \t]*(?:\.line[ \t]+\d+|\#[^\n]*)?\n)*
+                  [ \t]*invoke-static\s+\{[^}\n]+\},\s+L[^;\s]+;->[^(]+\(I\)L[^;]+;\n
+                  (?:[ \t]*(?:\.line[ \t]+\d+|\#[^\n]*)?\n)*
+                  [ \t]*move-result-object\s+(?P<inst>[vp]\d+)\n
+                  (?:[ \t]*(?:\.line[ \t]+\d+|\#[^\n]*)?\n)*
+                  [ \t]*invoke-static\s+\{p1, p2\},\s+Ljava/lang/Long;->valueOf\(J\)Ljava/lang/Long;\n
+                  (?:[ \t]*(?:\.line[ \t]+\d+|\#[^\n]*)?\n)*
+                  [ \t]*move-result-object\s+(?P<arg>[vp]\d+)\n
+                  (?:[ \t]*(?:\.line[ \t]+\d+|\#[^\n]*)?\n)*
+                  [ \t]*invoke-virtual\s+\{(?P=inst), (?P=arg)\},\s+L[^;\s]+;->[^(]+\(Ljava/lang/Long;\)(?P<utype>L[^;]+;)\n
+                  (?:[ \t]*(?:\.line[ \t]+\d+|\#[^\n]*)?\n)*
+                  [ \t]*move-result-object\s+(?P=arg)\n
+                  (?:[ \t]*(?:\.line[ \t]+\d+|\#[^\n]*)?\n)*
+                  [ \t]*if-nez\s+(?P=arg),\s+(?P<label>:\w+)\n
+                  (?:[ \t]*(?:\.line[ \t]+\d+|\#[^\n]*)?\n)*
+                  [ \t]*const/4\s+(?P=arg),\s+0x0\n
+                  (?:[ \t]*(?:\.line[ \t]+\d+|\#[^\n]*)?\n)*
+                  [ \t]*return\s+(?P=arg)\n
+                  (?:[ \t]*(?:\.line[ \t]+\d+|\#[^\n]*)?\n)*
+                  [ \t]*(?P=label)\n
+                  (?:[ \t]*(?:\.line[ \t]+\d+|\#[^\n]*)?\n)*
+                  [ \t]*iget-boolean\s+(?P=arg),\s+(?P=arg),\s+(?P=utype)->[^\n]+\n
+                  (?:[ \t]*(?:\.line[ \t]+\d+|\#[^\n]*)?\n)*
+                  [ \t]*return\s+(?P=arg)\n)
+              | (?=.*\#[ ]tgpatcher:[ ]isPremiumStories\b)
+            )
+    - name: markStoryAsRead
+      signatures:
+        - type: regex
+          signature: '(?m)^\.method [^\n]+\(L[^;\s]+;L[^;\s]+;Z\)Z$'
+        - type: regex
+          signature: 'Ljava/lang/Math;->max\(II\)I'
+          count: '1-2'
+        - type: regex
+          signature: >-
+            (?xs)\A(?:
+              (?=.*TL_stories\$TL_stories_readStories;-><init>\(\)V)
+              | (?=.*NotificationCenter;->storiesReadUpdated:I)
+            )
+
+- name: AndroidUtilities
+  package: org.telegram.messenger
+  signatures:
+    - type: regex
+      signature: 'const-string(?:/jumbo)? [vp]\d+, " appLocked = "'
+    - type: regex
+      signature: 'const-string(?:/jumbo)? [vp]\d+, " lastPauseTime = "'
+  methods:
+    - name: getCertificateSHA256Fingerprint
+      signatures:
+        - type: regex
+          signature: '(?m)^\.method [^\n]+\(\)Ljava/lang/String;$'
+        - type: regex
+          signature: >-
+            (?xs)\A(?:
+              (?=.*const-string(?:/jumbo)?\s+[vp]\d+,\s+"X509")
+              (?=.*CertificateFactory;->getInstance\(Ljava/lang/String;\)Ljava/security/cert/CertificateFactory;)
+              (?=.*Certificate;->getEncoded\(\)\[B)
+              (?=.*computeSHA256)
+              | (?=.*\#[ ]tgpatcher:[ ]getCertificateSHA256Fingerprint\b)
+            )
+
+- name: UserConfig
+  package: org.telegram.messenger
+  signatures:
+    - type: regex
+      signature: 'const-string(?:/jumbo)? [vp]\d+, "lastMyLocationShareTime"'
+      count: '1-10'
+    - type: regex
+      signature: 'const-string(?:/jumbo)? [vp]\d+, "contactsReimported"'
+      count: '1-10'
+    - type: regex
+      signature: '(?s)iget-object [vp]\d+, p0, \S+;\s+if-nez [vp]\d+, :\w+\s+const/4 [vp]\d+, 0x0\s+return [vp]\d+\s+:\w+\s+iget-boolean [vp]\d+, [vp]\d+, \S+;->[A-Za-z0-9_$]+:Z\s+return [vp]\d+'
+      count: '1-5'
+  methods:
+    - name: isPremium
+      signatures:
+        - type: regex
+          signature: '(?m)^\.method [^\n]+\(\)Z$'
+        - type: regex
+          signature: >-
+            (?xs)\A(?:
+              (?=.*\biget-boolean\s+[vp]\d+,\s+[vp]\d+,\s+Lorg/telegram/tgnet/TLRPC\$User;->premium:Z)
+              | (?=\.method[ \t]+[^\n]+\(\)Z\n
+                  (?:[ \t]*(?:\.locals[ \t]+\d+|\.registers[ \t]+\d+)\n)?
+                  (?:[ \t]*(?:\.line[ \t]+\d+|\#[^\n]*)?\n)*
+                  [ \t]*iget-object\s+(?P<reg>[vp]\d+),\s+p0,[^\n]+\n
+                  (?:[ \t]*(?:\.line[ \t]+\d+|\#[^\n]*)?\n)*
+                  [ \t]*if-nez\s+(?P=reg),\s+(?P<label>:\w+)\n
+                  (?:[ \t]*(?:\.line[ \t]+\d+|\#[^\n]*)?\n)*
+                  [ \t]*const/4\s+(?P=reg),\s+0x0\n
+                  (?:[ \t]*(?:\.line[ \t]+\d+|\#[^\n]*)?\n)*
+                  [ \t]*return\s+(?P=reg)\n
+                  (?:[ \t]*(?:\.line[ \t]+\d+|\#[^\n]*)?\n)*
+                  [ \t]*(?P=label)\n
+                  (?:[ \t]*(?:\.line[ \t]+\d+|\#[^\n]*)?\n)*
+                  [ \t]*iget-boolean\s+(?P=reg),\s+(?P=reg),[^\n]+\n
+                  (?:[ \t]*(?:\.line[ \t]+\d+|\#[^\n]*)?\n)*
+                  [ \t]*return\s+(?P=reg)\n)
+              | (?=.*\#[ ]tgpatcher:[ ]isPremium\b)
+            )
+
+- name: ProfileActivity$SearchAdapter
+  package: org.telegram.ui
+  signatures:
+    - type: regex
+      signature: 'const-string(?:/jumbo)? [vp]\d+, "appIconHeaderRow"'
+    - type: regex
+      signature: 'const-string(?:/jumbo)? [vp]\d+, "mediaDownloadSectionRow"'
+  methods:
+    - name: isPremiumFeatureAvailable
+      signatures:
+        - type: regex
+          signature: '(?m)^\.method [^\n]+\(II?\)Z$'
+        - type: regex
+          signature: >-
+            (?xs)\A(?:
+              (?=.*SparseIntArray;->get\(II\)I)
+              (?=.*const(?:/4|/16)?\s+[vp]\d+,\s+-0x1\b)
+              | (?=.*\#[ ]tgpatcher:[ ]isPremiumFeatureAvailable\b)
+            )
+
+- name: MessageObject
+  package: org.telegram.messenger
+  signatures:
+    - type: regex
+      signature: 'const-string(?:/jumbo)? [vp]\d+, "ActionTTLChannelChanged"'
+    - type: regex
+      signature: 'const-string(?:/jumbo)? [vp]\d+, "ActionPinnedGame"'
+  fields:
+    - name: isRestrictedMessage
+      signatures:
+        - type: regex
+          signature: '(?s)(?:->restriction_reason:Ljava/util/ArrayList;|->[^(]+\(Ljava/util/ArrayList;\)Ljava/lang/String;).{0,400}?TextUtils;->isEmpty\(Ljava/lang/CharSequence;\)Z.{0,400}?iput-object [vp]\d+, [vp]\d+, \S+:Ljava/lang/CharSequence;.{0,300}?iput-boolean [vp]\d+, [vp]\d+, \S+;->(?P<match>[A-Za-z0-9_$]+):Z'
+  methods:
+    - name: isSecretMedia
+      signatures:
+        - type: regex
+          signature: '(?m)^\.method [^\n]+\(\)Z$'
+        - type: regex
+          signature: >-
+            (?xs)\A(?:
+              (?=\.method[ \t]+[^\n]+\(\)Z\n
+                  (?:[ \t]*\.locals[ \t]+\d+\n)?
+                  (?:[ \t]*(?:\.line[ \t]+\d+|\#[^\n]*)?\n)*
+                  [ \t]*iget-object\s+[vp]\d+,\s+p0,[^\n]+\n
+                  (?:[ \t]*(?:\.line[ \t]+\d+|\#[^\n]*)?\n)*
+                  [ \t]*instance-of\s+[vp]\d+,\s+[vp]\d+,\s+[^;\n]+;)
+              (?=.*const/16\s+[vp]\d+,\s+0x3c\b)
+              | (?=.*\#[ ]tgpatcher:[ ]isSecretMedia\b)
+            )
+    - name: isSecretMediaStatic
+      signatures:
+        - type: regex
+          signature: '(?m)^\.method [^\n]*\bstatic\b[^\n]*\(L[^;\s]+;\)Z$'
+        - type: regex
+          signature: >-
+            (?xs)\A(?:
+              (?=.*instance-of\s+[vp]\d+,\s+p0,\s+[^;\n]+;)
+              (?=.*->ttl_seconds:I\b)
+              | (?=.*\#[ ]tgpatcher:[ ]isSecretMediaStatic\b)
+            )
+        - type: regex
+          signature: '(?s)\A(?!.{0,6000}\bconst/16\s+[vp]\d+,\s+0x3c\b)'
+    - name: isSecretPhotoOrVideoStatic
+      signatures:
+        - type: regex
+          signature: '(?m)^\.method [^\n]*\bstatic\b[^\n]*\(L[^;\s]+;\)Z$'
+        - type: regex
+          signature: >-
+            (?xs)\A(?:
+              (?=.*instance-of\s+[vp]\d+,\s+p0,\s+[^;\n]+;)
+              (?=.*\biget\s+[vp]\d+,\s+p0,\s+\S+;->[A-Za-z0-9_$]+:I\b)
+              (?=.*const/16\s+[vp]\d+,\s+0x3c\b)
+              | (?=.*\#[ ]tgpatcher:[ ]isSecretPhotoOrVideo\b)
+            )
+    - name: getSecretTimeLeft
+      signatures:
+        - type: regex
+          signature: '(?m)^\.method [^\n]+\(\)I$'
+        - type: regex
+          signature: >-
+            (?xs)\A(?:
+              (?=.*\biget\s+[vp]\d+,\s+[vp]\d+,\s+\S+;->[A-Za-z0-9_$]+:I\b)
+              (?=.*ConnectionsManager;->[^(]+\(\)I)
+              (?=.*Math;->max\(II\)I)
+              | (?=.*\#[ ]tgpatcher:[ ]getSecretTimeLeft\b)
+            )
+
+- name: MessagesStorage
+  package: org.telegram.messenger
+  signatures:
+    - type: regex
+      signature: 'const-string(?:/jumbo)? [vp]\d+, "CREATE TABLE media_holes_v2'
+    - type: regex
+      signature: 'const-string(?:/jumbo)? [vp]\d+, "CREATE TABLE scheduled_messages_v2'
+  methods:
+    - name: markMessagesAsDeleted
+      signatures:
+        - type: regex
+          signature: '(?m)^\.method [^\n]+\(JLjava/util/ArrayList;ZZII\)Ljava/util/ArrayList;$'
+        - type: regex
+          signature: >-
+            (?xs)\A(?:
+              (?=.*Ljava/util/ArrayList;->isEmpty\(\)Z)
+              (?=.*;-><init>\(L[^;\s]+;JLjava/util/ArrayList;ZII\)V)
+              | (?=.*\#[ ]tgpatcher:[ ]markMessagesAsDeleted\b)
+            )
+    - name: markMessagesAsDeletedLegacy
+      signatures:
+        - type: regex
+          signature: '(?m)^\.method [^\n]+\(JIZZ\)Ljava/util/ArrayList;$'
+        - type: regex
+          signature: >-
+            (?xs)\A(?:
+              (?=.*;-><init>\(L[^;\s]+;JIZ\)V)
+              | (?=.*\#[ ]tgpatcher:[ ]markMessagesAsDeleted\b)
+            )
+
+- name: LaunchActivity
+  package: org.telegram.ui
+  signatures:
+    - type: regex
+      signature: 'const-string(?:/jumbo)? [vp]\d+, "LaunchActivity openForum "'
+    - type: regex
+      signature: 'const-string(?:/jumbo)? [vp]\d+, "Locked in release\."'
+  methods:
+    - name: onCreate
+      signatures:
+        - type: regex
+          signature: '(?m)^\.method [^\n]+\(Landroid/os/Bundle;\)V$'
+        - type: regex
+          signature: >-
+            (?xs)\A(?:
+              (?=.*const-string(?:/jumbo)?\s+[vp]\d+,\s+"flyme")
+              | (?=.*\#[ ]tgpatcher:[ ]anti-delete startup\b)
+            )
+
+- name: SharedConfig
+  package: org.telegram.messenger
+  signatures:
+    - type: regex
+      signature: 'const-string(?:/jumbo)? [vp]\d+, "allowScreenCapture"'
+      count: '2-2'
+  fields:
+    - name: allowScreenCapture
+      signatures:
+        - type: regex
+          signature: '(?s)"allowScreenCapture".{0,200}?sput-boolean [vp]\d+, [^;\s]+;->(?P<match>[A-Za-z0-9_$]+):Z'
